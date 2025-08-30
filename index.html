@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BrainrotMart</title>
+  <style>
+    :root{
+      --bg:#0b0b10;--card:#12121a;--ink:#e9e9f0;--muted:#9aa0a6;--accent:#7c3aed;--accent2:#22d3ee;--danger:#ff3b81;
+      --glow:0 0 20px rgba(124,58,237,.4), 0 0 60px rgba(34,211,238,.15);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji"; background:var(--bg); color:var(--ink);}
+    header{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid rgba(255,255,255,.06);}
+    .logo{font-weight:800;letter-spacing:.8px}
+    .logo b{color:var(--accent)}
+    .wrap{max-width:1100px;margin:0 auto;padding:22px}
+    .grid{display:grid;grid-template-columns: repeat(auto-fill, minmax(220px,1fr));gap:18px;margin-top:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.06);border-radius:18px;overflow:hidden;position:relative;box-shadow: var(--glow);transition: transform .15s ease, box-shadow .15s ease}
+    .card:hover{transform: translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,.35), var(--glow)}
+    .card .img{height:140px;background:linear-gradient(135deg, rgba(124,58,237,.25), rgba(34,211,238,.2)); display:flex;align-items:center;justify-content:center;font-size:46px}
+    .card .body{padding:14px}
+    .badge{font-size:.75rem;color:var(--muted)}
+    .title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .price{font-weight:800}
+    button.buy{margin-top:10px;width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background: linear-gradient(180deg, rgba(124,58,237,.35), rgba(124,58,237,.2));color:white;cursor:pointer}
+    button.buy:hover{filter:brightness(1.05)}
+
+    /* Overlay & jumpscare */
+    .overlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,8,12,.7);backdrop-filter: blur(6px);z-index:50}
+    .panel{width:min(720px,92vw);background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:18px;position:relative;overflow:hidden;text-align:center}
+    .lyrics{margin-top:10px;font-size:.95rem;color:#d7e3ff;max-height:200px;overflow:auto;border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px;background:rgba(124,58,237,.08)}
+    .jump-img{position:fixed;inset:0;width:100%;height:100%;background:url('/mnt/data/d5f302d7-fc67-4c96-9edf-490f10b819d7.png') center/cover no-repeat;display:none;z-index:999}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🧠 Brainrot<b>Mart</b></div>
+  </header>
+
+  <div class="wrap">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="panel" id="panel">
+      <div class="lyrics" id="lyrics" hidden>
+        <b>ديزي بيل</b>
+        <div id="lyricLine">♪ ديزي، ديزي، أعطيني جوابكِ… ♪</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="jump-img" id="jumpscare"></div>
+
+<script>
+const items = [
+  {name:"Garam Mararam and Madu Dungdungdung", price:"$16.00", emoji:"🧂"},
+  {name:"Matteo", price:"$7.69", emoji:"🪵"},
+  {name:"Tralalelo Tralala", price:"$6.99", emoji:"🦈"},
+  {name:"Sammyni Spaiderini", price:"$17.00", emoji:"🕷️"},
+  {name:"La vaca satrunita", price:"$9.99", emoji:"🐄"},
+  {name:"Agarrini la Palini", price:"$22.56", emoji:"🔧"},
+  {name:"Espressona Signora", price:"$5.49", emoji:"🍺"},
+  {name:"Lucky Block (random)", price:"$3.79", emoji:"❓"},
+];
+
+const grid = document.getElementById('grid');
+items.forEach((it,i)=>{
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="img">${it.emoji}</div>
+    <div class="body">
+      <div class="badge">Brainrot</div>
+      <div class="title">
+        <div>${it.name}</div>
+        <div class="price">${it.price}</div>
+      </div>
+      <button class="buy" data-id="${i}">اشتري الآن</button>
+    </div>`;
+  grid.appendChild(card);
+});
+
+const overlay = document.getElementById('overlay');
+const lyricsBox = document.getElementById('lyrics');
+const lyricLine = document.getElementById('lyricLine');
+const jumpscare = document.getElementById('jumpscare');
+
+let ctx; 
+let scheduled = [];
+
+function ensureCtx(){
+  if(!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function stopAll(){
+  scheduled.forEach(n=>{try{n.stop(0)}catch(e){}});
+  scheduled=[];
+  if(ctx){ try{ctx.close()}catch(e){} ctx=null;}
+}
+
+const SONG = {
+  tempo:144,
+  notes:[
+    [392,1],[440,1],[392,1],[349,1],[392,2],
+    [392,1],[440,1],[392,1],[349,1],[392,2],
+    [392,1],[440,1],[523,1],[494,1],[440,2],
+    [392,1],[440,1],[392,1],[349,1],[392,3],
+  ],
+  lyrics:[
+    '.-- .... -.-- / .- .-. . / -.-- --- ..- / .... . .-. . ..--..',
+    '-.-- --- ..- / .- .-. . / -. --- - / ... ..- .--. .--. --- ... . -.. / - --- / -... . / .... . .-. .',
+    'https://youtu.be/3D4NVNvyDCE',
+    'he was my brother... why?'
+  ]
+};
+
+function playDaisy(){
+  ensureCtx();
+  const secPerBeat=60/SONG.tempo;
+  const start=ctx.currentTime+0.15;
+  lyricsBox.hidden=false;
+  let lyricIdx=0;
+  lyricLine.textContent=SONG.lyrics[lyricIdx];
+  overlay.style.display='grid';
+  let t=start;
+  SONG.notes.forEach((nb,i)=>{
+    const [freq,beats]=nb;
+    const osc=ctx.createOscillator();
+    const gain=ctx.createGain();
+    osc.type='triangle';
+    osc.frequency.value=freq;
+    gain.gain.value=0;
+    osc.connect(gain); gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.4,t+0.01);
+    const dur=beats*secPerBeat;
+    gain.gain.setTargetAtTime(0.0001,t+dur*0.6,0.08);
+    osc.start(t); osc.stop(t+dur); scheduled.push(osc);
+    if(i%5===0 && SONG.lyrics[lyricIdx+1]){
+      setTimeout(()=>{ lyricIdx++; lyricLine.textContent=SONG.lyrics[lyricIdx]; }, (t-start)*1000);
+    }
+    t+=dur;
+  });
+  // schedule jumpscare
+  setTimeout(()=>{
+    overlay.style.display='none';
+    jumpscare.style.display='block';
+    setTimeout(()=>{ jumpscare.style.display='none'; },1500);
+  }, (t-start)*1000);
+}
+
+document.querySelectorAll('button.buy').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    stopAll();
+    playDaisy();
+  });
+});
+</script>
+</body>
+</html>
